@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 import { readDB, writeDB } from './db.js';
+import { buildRobotsTxt, buildSitemapXml, renderSeoHtml, resolveSiteOrigin } from './seo.js';
 
 dotenv.config();
 
@@ -546,71 +547,22 @@ app.put('/api/services/:id', authenticateToken, (req, res) => {
 
 // ---------------- SEO AUTOMATION: SITEMAP & ROBOTS ----------------
 app.get('/robots.txt', (req, res) => {
-  const host = req.get('host') || 'hooram.studio';
-  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-  const baseUrl = `${protocol}://${host}`;
-
-  const robots = `User-agent: *
-Allow: /
-Disallow: /admin
-Disallow: /admin/*
-
-User-agent: Googlebot-Image
-Allow: /
-Allow: /favicon*
-Allow: /images/*
-
-Sitemap: ${baseUrl}/sitemap.xml
-`;
-  res.type('text/plain').send(robots);
+  const origin = resolveSiteOrigin(req);
+  res.type('text/plain').send(buildRobotsTxt(origin));
 });
 
 app.get('/sitemap.xml', (req, res) => {
-  const host = req.get('host') || 'hooram.studio';
-  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-  const baseUrl = `${protocol}://${host}`;
-  const now = new Date().toISOString().slice(0, 10);
-
+  const origin = resolveSiteOrigin(req);
   const db = readDB();
-  const portfolio = db?.portfolio || [];
-
-  const staticUrls = [
-    { loc: '/', priority: '1.0', changefreq: 'daily' },
-    { loc: '/services', priority: '0.9', changefreq: 'weekly' },
-    { loc: '/portfolio', priority: '0.9', changefreq: 'daily' },
-    { loc: '/process', priority: '0.7', changefreq: 'monthly' },
-    { loc: '/about', priority: '0.7', changefreq: 'monthly' },
-    { loc: '/contact', priority: '0.8', changefreq: 'monthly' },
-  ];
-
-  const projectUrls = portfolio.map(p => ({
-    loc: `/portfolio/${p.slug}`,
-    priority: p.featured ? '0.8' : '0.6',
-    changefreq: 'weekly',
-    lastmod: p.updatedAt ? p.updatedAt.slice(0, 10) : p.createdAt ? p.createdAt.slice(0, 10) : now
-  }));
-
-  const allUrls = [...staticUrls, ...projectUrls];
-
-  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${allUrls.map(u => `  <url>
-    <loc>${baseUrl}${u.loc}</loc>
-    <lastmod>${u.lastmod || now}</lastmod>
-    <changefreq>${u.changefreq}</changefreq>
-    <priority>${u.priority}</priority>
-  </url>`).join('\n')}
-</urlset>`;
-
-  res.type('application/xml').send(sitemapXml);
+  res.type('application/xml').send(buildSitemapXml(origin, db));
 });
 
-// Serve frontend build static files in production if dist exists
+// Serve frontend build static files in production if dist exists (index: false so "/" uses SEO renderer)
 const distPath = path.resolve(__dirname, '..', 'dist');
 const indexPath = path.join(distPath, 'index.html');
 
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, { index: false }));
 }
 
 app.use((req, res, next) => {
@@ -618,14 +570,22 @@ app.use((req, res, next) => {
     return res.status(404).json({ error: 'آدرس API مورد نظر یافت نشد.' });
   }
 
-  // Fallback to React SPA index.html
+  // Fallback to React SPA index.html with server-side SEO meta & semantic HTML injection
   if (fs.existsSync(indexPath)) {
-    return res.sendFile('index.html', { root: distPath }, (err) => {
-      if (err) {
-        console.error('Error sending index.html:', err);
-        res.status(500).send('خطا در بارگذاری برنامه وب.');
-      }
-    });
+    try {
+      const templateHtml = fs.readFileSync(indexPath, 'utf-8');
+      const db = readDB();
+      const { status, html } = renderSeoHtml(templateHtml, req.path, db);
+      return res.status(status).type('text/html; charset=utf-8').send(html);
+    } catch (err) {
+      console.error('Error rendering SEO index.html:', err);
+      return res.sendFile('index.html', { root: distPath }, (sendErr) => {
+        if (sendErr) {
+          console.error('Error sending index.html:', sendErr);
+          res.status(500).send('خطا در بارگذاری برنامه وب.');
+        }
+      });
+    }
   }
 
   res.status(200).send(`

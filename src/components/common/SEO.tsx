@@ -10,10 +10,11 @@ export interface SEOProps {
   schema?: Record<string, any> | Array<Record<string, any>>;
 }
 
-const DEFAULT_TITLE = 'استودیو خلاق هورام | تبلیغات و فیلم‌های تبلیغاتی هوش مصنوعی';
+const DEFAULT_TITLE = 'استودیو تبلیغاتی هورام | تبلیغات و فیلم‌های تبلیغاتی هوش مصنوعی';
 const DEFAULT_DESCRIPTION = 'استودیو تبلیغاتی هورام؛ خلق فیلم‌ها و تیزرهای تبلیغاتی سینمایی با هوش مصنوعی، طراحی و توسعه وب‌سایت‌های مدرن و کمپین‌های ۳۶۰ درجه برای برندهای پیشرو در ایران.';
-const DEFAULT_IMAGE = '/images/og-cover.jpg';
-const SITE_NAME = 'استودیو تبلیغاتی هورام (Hooram Studio)';
+const DEFAULT_IMAGE = '/images/hero-poster.jpg';
+const SITE_NAME = 'استودیو تبلیغاتی هورام';
+const CANONICAL_ORIGIN = 'https://hooramstudio.ir';
 
 export const SEO: React.FC<SEOProps> = ({
   title,
@@ -35,8 +36,10 @@ export const SEO: React.FC<SEOProps> = ({
   schema,
 }) => {
   useEffect(() => {
-    // 1. Title
-    const fullTitle = title ? `${title} | ${SITE_NAME}` : DEFAULT_TITLE;
+    // 1. Title (avoid duplicating brand name if already in title)
+    const fullTitle = title
+      ? (title.includes('هورام') ? title : `${title} | ${SITE_NAME}`)
+      : DEFAULT_TITLE;
     document.title = fullTitle;
 
     // Helper to set or create meta tag
@@ -56,8 +59,13 @@ export const SEO: React.FC<SEOProps> = ({
     setMeta('name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
     setMeta('name', 'author', 'استودیو تبلیغاتی هورام');
 
-    // 3. Canonical URL
-    const currentUrl = canonicalUrl || window.location.href;
+    // 3. Canonical URL (always normalized to canonical domain without query noise)
+    const origin =
+      window.location.hostname.includes('hooramstudio.ir')
+        ? CANONICAL_ORIGIN
+        : window.location.origin;
+    const cleanPathname = window.location.pathname === '/' ? '/' : window.location.pathname.replace(/\/+$/, '');
+    const currentUrl = canonicalUrl || `${origin}${cleanPathname}`;
     let canonicalTag = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonicalTag) {
       canonicalTag = document.createElement('link');
@@ -67,7 +75,7 @@ export const SEO: React.FC<SEOProps> = ({
     canonicalTag.href = currentUrl;
 
     // 4. Open Graph Meta Tags (for Facebook, Telegram, WhatsApp, LinkedIn, Eitaa, Bale)
-    const absoluteImage = ogImage.startsWith('http') ? ogImage : `${window.location.origin}${ogImage}`;
+    const absoluteImage = ogImage.startsWith('http') ? ogImage : `${origin}${ogImage}`;
     setMeta('property', 'og:site_name', SITE_NAME);
     setMeta('property', 'og:locale', 'fa_IR');
     setMeta('property', 'og:type', ogType);
@@ -97,11 +105,11 @@ export const SEO: React.FC<SEOProps> = ({
     const baseOrganizationSchema = {
       '@context': 'https://schema.org',
       '@type': 'ProfessionalService',
-      '@id': `${window.location.origin}/#organization`,
-      name: 'استودیو خلاق هورام',
-      alternateName: 'Hooram Studio - AI Creative & Advertising Studio',
-      url: window.location.origin,
-      logo: `${window.location.origin}/images/logo.png`,
+      '@id': `${origin}/#organization`,
+      name: 'استودیو تبلیغاتی هورام',
+      alternateName: 'Hooram Studio',
+      url: origin,
+      logo: `${origin}/images/logo-512.png`,
       description: DEFAULT_DESCRIPTION,
       address: {
         '@type': 'PostalAddress',

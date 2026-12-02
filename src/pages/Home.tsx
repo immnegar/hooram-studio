@@ -191,10 +191,10 @@ export const Home: React.FC = () => {
           '@context': 'https://schema.org',
           '@type': 'WebSite',
           name: 'استودیو تبلیغاتی هورام',
-          url: typeof window !== 'undefined' ? window.location.origin : 'https://hooram.studio',
+          url: typeof window !== 'undefined' ? window.location.origin : 'https://hooramstudio.ir',
           potentialAction: {
             '@type': 'SearchAction',
-            target: `${typeof window !== 'undefined' ? window.location.origin : 'https://hooram.studio'}/portfolio?q={search_term_string}`,
+            target: `${typeof window !== 'undefined' ? window.location.origin : 'https://hooramstudio.ir'}/portfolio?q={search_term_string}`,
             'query-input': 'required name=search_term_string'
           }
         }}

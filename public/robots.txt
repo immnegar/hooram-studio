@@ -1,12 +1,13 @@
 User-agent: *
 Allow: /
 Disallow: /admin
-Disallow: /admin/*
+Disallow: /admin/
+Disallow: /api/
 
 User-agent: Googlebot-Image
 Allow: /
 Allow: /favicon*
-Allow: /images/*
+Allow: /images/
+Allow: /uploads/
 
 Sitemap: https://hooramstudio.ir/sitemap.xml
-
